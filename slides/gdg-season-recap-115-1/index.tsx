@@ -23,7 +23,7 @@ import mPet from './assets/m-pet.png';
 // ⚙️ 設定：填好這三樣，QR code 頁和即時回饋頁就會接上真的表單
 // ======================================================================
 /** 回饋表單的填寫網址（https://forms.gle/... 或 docs.google.com/forms/.../viewform） */
-const FORM_URL = '';
+const FORM_URL = 'https://gdg-ntust.org/1151-fee664ck';
 /** 回應試算表 →「檔案 > 共用 > 發布到網路」→ 選回應工作表、格式選 CSV → 貼上產生的網址 */
 const RESULTS_CSV_URL = '';
 /** 表單題目標題裡的關鍵字（只要題目標題「包含」這幾個字就會對上） */
@@ -1465,7 +1465,7 @@ const QuestionRow = ({ q, color, on, i }: { q: string; color: string; on: boolea
 const FeedbackQR: Page = () => {
   const on = useIsActivePage();
   const qr = FORM_URL
-    ? `https://api.qrserver.com/v1/create-qr-code/?size=600x600&margin=0&color=0B0E14&data=${encodeURIComponent(FORM_URL)}`
+    ? `https://api.qrserver.com/v1/create-qr-code/?size=600x600&margin=0&ecc=H&color=0B0E14&data=${encodeURIComponent(FORM_URL)}`
     : '';
   return (
     <Stage bg={<Backdrop c1={GREEN} c2={BLUE} x1={1500} y1={300} x2={200} y2={1000} o1={0.35} o2={0.22} />}>
@@ -1485,6 +1485,11 @@ const FeedbackQR: Page = () => {
             <QuestionRow q="下學期最想學什麼？" color={RED} on={on} i={4} />
             <QuestionRow q="想對幹部們說的話" color={YELLOW} on={on} i={5} />
           </div>
+          {FORM_URL && (
+            <p style={{ margin: '48px 0 0', fontFamily: MONO, fontSize: 34, color: SOFT, ...mo(on, 'rise', 6) }}>
+              掃不到？直接開 <span style={{ color: GREEN, fontWeight: 700 }}>{FORM_URL.replace(/^https?:\/\//, '')}</span>
+            </p>
+          )}
         </div>
         <div style={{ position: 'relative', width: 620, flex: 'none', ...mo(on, 'pop', 3) }}>
           <div
@@ -1511,7 +1516,7 @@ const FeedbackQR: Page = () => {
               </p>
             )}
           </div>
-          <Mascot src={mGeneral} on={on} right={-100} top={440} height={280} delay={6} />
+          <Mascot src={mGeneral} on={on} right={-110} top={500} height={260} delay={6} />
         </div>
       </div>
     </Stage>
