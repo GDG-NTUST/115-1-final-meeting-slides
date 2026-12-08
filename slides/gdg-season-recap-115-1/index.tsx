@@ -2,19 +2,24 @@ import { MorphElement, useIsActivePage, useSlidePageNumber } from '@open-slide/c
 import type { DesignSystem, Page, SlideMeta, SlideTransition } from '@open-slide/core';
 import { useEffect, useId, useRef, useState } from 'react';
 import type { CSSProperties, ReactNode } from 'react';
-import zyzy from './assets/zyzy.jpg';
-import jim from './assets/jim.jpg';
-import lime from './assets/lime.jpg';
-import andy from './assets/andy.jpg';
-import lin from './assets/lin.jpg';
-import tianfeng from './assets/tianfeng.jpg';
-import ryan from './assets/ryan.jpg';
+// 頭像：從社團 Canva「OUR TEAM」頁裁下來的（av-*.png，保留卡片的切角外框）
+import zyzy from './assets/av-zyzy.png';
+import jim from './assets/av-jim.png';
+import lime from './assets/av-lime.png';
+import andy from './assets/av-andy.png';
+import lin from './assets/av-lin.png';
+import tianfeng from './assets/av-tianfeng.png';
+import ryan from './assets/av-ryan.png';
 import momo from './assets/momo.jpg';
-import fred from './assets/Fred.jpg';
-import ruth from './assets/Ruth.jpg';
-import william from './assets/William.jpg';
+import fred from './assets/av-fred.png';
+import ruth from './assets/av-ruth.png';
+import william from './assets/av-william.png';
 import shawn from './assets/Shawn.jpg';
-import manpara from './assets/Manpara.jpg';
+import manpara from './assets/av-manpara.png';
+import amy from './assets/av-amy.png';
+import yuri from './assets/av-yuri.png';
+import xinge from './assets/av-xinge.png';
+import bing from './assets/av-bing.png';
 import mDocker from './assets/m-docker.png';
 import mGeneral from './assets/m-general.png';
 import mAi from './assets/m-ai.png';
@@ -578,7 +583,7 @@ const Numbers: Page = () => {
 // ======================================================================
 // 3. Season grid
 // ======================================================================
-const AVA_TILE: CSSProperties = { width: 110, height: 110, borderRadius: 22, objectFit: 'cover', flex: 'none', display: 'block' };
+const AVA_TILE: CSSProperties = { width: 110, height: 110, borderRadius: 0, objectFit: 'contain', flex: 'none', display: 'block' };
 
 const EpTile = ({
   n,
@@ -672,7 +677,7 @@ const Mascot = ({ src, on, right, top, height, delay = 5 }: { src: string; on: b
 // ======================================================================
 // Episode shell
 // ======================================================================
-const AVA_BIG: CSSProperties = { width: 280, height: 280, borderRadius: 36, objectFit: 'cover', display: 'block' };
+const AVA_BIG: CSSProperties = { width: 280, height: 280, borderRadius: 0, objectFit: 'contain', display: 'block' };
 
 const Episode = ({
   n,
@@ -1694,6 +1699,10 @@ const PHOTO: Record<string, string> = {
   鄒聿銘: william,
   黃仕璿: shawn,
   張仕鼎: manpara,
+  黃郁軒: amy,
+  高慈攸: yuri,
+  高守信: xinge,
+  黃昱懷: bing,
 };
 /** Form options look like "zyzy - 柯梓菱": match on the key appearing anywhere in the option. */
 const findArt = (map: Record<string, string>, option: string) =>
