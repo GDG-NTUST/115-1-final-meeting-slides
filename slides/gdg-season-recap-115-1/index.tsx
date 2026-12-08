@@ -30,8 +30,10 @@ import mPet from './assets/m-pet.png';
 /** 回饋表單的填寫網址（https://forms.gle/... 或 docs.google.com/forms/.../viewform） */
 const FORM_URL = 'https://gdg-ntust.org/1151-fee664ck';
 /** 回應試算表 →「檔案 > 共用 > 發布到網路」→ 選回應工作表、格式選 CSV → 貼上產生的網址 */
-const RESULTS_CSV_URL: string = (import.meta as { env?: Record<string, string> }).env?.VITE_RESULTS_CSV_URL ?? '';
-// ↑ 網址放在專案根目錄的 .env.local（VITE_RESULTS_CSV_URL=...），這個檔不會被 push 上 GitHub
+// 網址放在同資料夾的 results.local.ts（export default '網址'），這個檔不會被 push 上 GitHub；沒有這個檔就顯示 DEMO 資料
+// @ts-ignore -- Vite glob import
+const LOCAL_RESULTS = import.meta.glob('./results.local.ts', { eager: true, import: 'default' }) as Record<string, string>;
+const RESULTS_CSV_URL: string = Object.values(LOCAL_RESULTS)[0] ?? '';
 /** 表單題目標題裡的關鍵字（只要題目標題「包含」這幾個字就會對上） */
 const COL = {
   attended: '參加過哪些社課',
@@ -1599,8 +1601,9 @@ const DEMO_C = [
   '逆向工程入門與快速 AI 生成網頁',
   '網頁？桌寵！',
 ];
-const DEMO_L = ['柯梓菱（zyzy）｜集合！Vibe 出你的自走棋大隊', '吳玥儒（萊姆）｜釋放 AI 沉睡的 90% 力量 - AI 協作指南', '崔恩奇｜網頁？桌寵！'];
-const DEMO_PACE = ['剛剛好', '稍微有點快，但跟得上', '稍微有點慢，我可以再學更多', '剛剛好', '太快了 QQ'];
+const DEMO_L = ['柯梓菱（zyzy）｜用 Docker 踏入開發者的世界、集合！Vibe 出你的自走棋大隊', '吳玥儒（萊姆）｜釋放 AI 沉睡的 90% 力量 - AI 協作指南', '崔恩奇（Ryan）｜網頁？桌寵！'];
+const DEMO_T = ['黃昱懷（小冰）', '曾家芃（Ruth）', '施冠宇（Fred）'];
+const DEMO_PACE = ['剛剛好，節奏很舒服 👌', '稍微有點快，回家要多複習', '稍微有點慢，我可以再學更多', '剛剛好，節奏很舒服 👌', '太快了，我是誰我在哪 😵‍💫'];
 const DEMO_MSG = ['謝謝你把 Docker 講得這麼好懂！', '自走棋那堂超好玩，下學期還想再來', '投影片好可愛', '', '辛苦了～', '助教超有耐心，一直幫我 debug'];
 const DEMO: Row[] = Array.from({ length: 12 }, (_, k) => ({
   [COL.attended]: DEMO_C.filter((_, j) => (j * 7 + k) % (3 + (j % 3)) !== 0).join(', '),
@@ -1610,7 +1613,7 @@ const DEMO: Row[] = Array.from({ length: 12 }, (_, k) => ({
   [COL.score]: String([9, 10, 8, 9, 10, 7, 9, 8, 10, 9, 6, 9][k]),
   [COL.lecturer]: DEMO_L[k % 5 === 0 ? 1 : k % 3],
   [COL.lecturerMsg]: DEMO_MSG[k % 6],
-  [COL.ta]: ['黃昱懷（小冰）', '[助教 B]', '黃昱懷（小冰）'][k % 3],
+  [COL.ta]: DEMO_T[k % 4 === 1 ? 0 : k % 3],
   [COL.taMsg]: DEMO_MSG[(k + 3) % 6],
   [COL.pace]: DEMO_PACE[k % 5],
   [COL.topic]: ['Kubernetes、後端', 'LLM 應用, MCP', '遊戲開發', 'CTF、資安', 'Flutter', 'AI Agent、MCP'][k % 6],
