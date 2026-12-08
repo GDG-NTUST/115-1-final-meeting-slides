@@ -10,6 +10,11 @@ import lin from './assets/lin.jpg';
 import tianfeng from './assets/tianfeng.jpg';
 import ryan from './assets/ryan.jpg';
 import momo from './assets/momo.jpg';
+import fred from './assets/Fred.jpg';
+import ruth from './assets/Ruth.jpg';
+import william from './assets/William.jpg';
+import shawn from './assets/Shawn.jpg';
+import manpara from './assets/Manpara.jpg';
 import mDocker from './assets/m-docker.png';
 import mGeneral from './assets/m-general.png';
 import mAi from './assets/m-ai.png';
@@ -28,7 +33,7 @@ const FORM_URL = 'https://gdg-ntust.org/1151-fee664ck';
 const RESULTS_CSV_URL = '';
 /** 表單題目標題裡的關鍵字（只要題目標題「包含」這幾個字就會對上） */
 const COL = {
-  course: '最喜歡的課程',
+  course: '課程',
   lecturer: '最喜歡的講師',
   ta: '最喜歡的助教',
   wish: '想上',
@@ -1465,7 +1470,7 @@ const QuestionRow = ({ q, color, on, i }: { q: string; color: string; on: boolea
 const FeedbackQR: Page = () => {
   const on = useIsActivePage();
   const qr = FORM_URL
-    ? `https://api.qrserver.com/v1/create-qr-code/?size=600x600&margin=0&ecc=H&color=0B0E14&data=${encodeURIComponent(FORM_URL)}`
+    ? `https://api.qrserver.com/v1/create-qr-code/?size=600x600&margin=0&ecc=H&color=0B0E14&bgcolor=F3F1EA&data=${encodeURIComponent(FORM_URL)}`
     : '';
   return (
     <Stage bg={<Backdrop c1={GREEN} c2={BLUE} x1={1500} y1={300} x2={200} y2={1000} o1={0.35} o2={0.22} />}>
@@ -1628,7 +1633,15 @@ const PHOTO: Record<string, string> = {
   林天佑: lin,
   歐威霆: tianfeng,
   崔恩奇: ryan,
+  施冠宇: fred,
+  曾家芃: ruth,
+  鄒聿銘: william,
+  黃仕璿: shawn,
+  張仕鼎: manpara,
 };
+/** Form options look like "zyzy - 柯梓菱": match on the key appearing anywhere in the option. */
+const findArt = (map: Record<string, string>, option: string) =>
+  map[option] ?? Object.entries(map).find(([k]) => option.includes(k))?.[1];
 const COURSE_ART: Record<string, string> = {
   '用 Docker 踏入開發世界': mDocker,
   '釋放 AI 沉睡的 90% 力量——AI 協作指南': mAi,
@@ -1638,6 +1651,9 @@ const COURSE_ART: Record<string, string> = {
   '逆向工程入門與快速 AI 生成網頁': mReverse,
   '網頁？桌寵！': mPet,
 };
+// Warm the cache so a winner's picture is ready the moment it is revealed.
+if (typeof window !== 'undefined')
+  for (const src of [...Object.values(PHOTO), ...Object.values(COURSE_ART), mGeneral]) new Image().src = src;
 
 const LiveBadge = ({ status, count }: { status: 'demo' | 'live' | 'error'; count: number }) => {
   const b = status === 'live' ? { t: 'LIVE', c: RED } : status === 'error' ? { t: '連線失敗', c: YELLOW } : { t: 'DEMO 資料', c: MUTED };
@@ -1660,10 +1676,14 @@ const LiveBadge = ({ status, count }: { status: 'demo' | 'live' | 'error'; count
  * Starts once data is in; non-live instances jump straight to 'reveal'.
  */
 type Phase = 'wait' | 'reel' | 'reveal';
+/** Minimum number of name changes in a reel, so a small pool still gets a proper roll. */
+const MIN_FLICKS = 10;
 const useSuspense = (on: boolean, candidates: string[], winner: string | undefined) => {
   const hasData = !!winner;
   const [phase, setPhase] = useState<Phase>(on ? 'wait' : 'reveal');
   const [flick, setFlick] = useState('');
+  // Bumped on every flick so the fade replays even when the same name comes up again.
+  const [flickId, setFlickId] = useState(0);
   const started = useRef(false);
   const pool = useRef<string[]>([]);
   pool.current = candidates;
@@ -1686,20 +1706,22 @@ const useSuspense = (on: boolean, candidates: string[], winner: string | undefin
         const tick = () => {
           const list = pool.current.length ? pool.current : ['?'];
           setFlick(list[k++ % list.length]);
+          setFlickId((n) => n + 1);
           t += delay;
-          delay *= 1.09;
-          if (t < 3200) timers.push(window.setTimeout(tick, delay));
-          else timers.push(window.setTimeout(() => setPhase('reveal'), 650));
+          delay *= 1.12;
+          // At least MIN_FLICKS changes, even when only one or two names are in the pool.
+          if (t < 1600 || k < MIN_FLICKS) timers.push(window.setTimeout(tick, delay));
+          else setPhase('reveal');
         };
         tick();
-      }, 1600),
+      }, 700),
     );
     return () => {
       timers.forEach((id) => window.clearTimeout(id));
       started.current = false;
     };
   }, [on, hasData]);
-  return { phase, flick };
+  return { phase, flick, flickId };
 };
 
 const Dots = ({ color }: { color: string }) => (
@@ -1735,7 +1757,7 @@ const AwardPage = ({
   const { rows, status } = useResponses(on);
   const data = tally(rows, colKey, /,\s+/);
   const [winner, votes] = data[0] ?? [undefined, 0];
-  const { phase, flick } = useSuspense(
+  const { phase, flick, flickId } = useSuspense(
     on,
     data.map(([l]) => l),
     winner,
@@ -1782,7 +1804,7 @@ const AwardPage = ({
             <>
               <p style={{ margin: 0, fontFamily: MONO, fontSize: 26, letterSpacing: 6, color: MUTED }}>AND THE WINNER IS</p>
               <p
-                key={flick}
+                key={flickId}
                 style={{
                   margin: 0,
                   padding: '0 60px',
@@ -1811,30 +1833,22 @@ const AwardPage = ({
                     objectFit: 'contain',
                     borderRadius: 32,
                     flex: 'none',
-                    ...(on ? { animation: `sr-spin 900ms ${EASE} 200ms both` } : {}),
+                    ...(on ? { animation: `sr-spin 700ms ${EASE} both` } : {}),
                   }}
                 />
               )}
               <div style={{ display: 'flex', flexDirection: 'column', alignItems: pic ? 'flex-start' : 'center', gap: 18 }}>
-                <div style={on ? { animation: `sr-pop 600ms ${EASE} both` } : {}}>
+                <div style={on ? { animation: `sr-pop 600ms ${EASE} 450ms both` } : {}}>
                   <Crown color={color} />
                 </div>
                 <p
-                  style={{
-                    margin: 0,
-                    fontSize: winner.length > 9 ? 80 : pic ? 104 : 128,
-                    maxWidth: pic ? 820 : 1400,
-                    fontWeight: 900,
-                    lineHeight: 1.2,
-                    textAlign: pic ? 'left' : 'center',
-                    ...(on ? { animation: `sr-pop 700ms ${EASE} 80ms both` } : {}),
-                  }}
+                  style={{ margin: 0, fontSize: winner.length > 9 ? 80 : pic ? 104 : 128, maxWidth: 'none', fontWeight: 900, lineHeight: 1.2, textAlign: pic ? 'left' : 'center', ...(on ? { animation: `sr-pop 700ms ${EASE} 500ms both` } : {}), minWidth: '0px', minHeight: '0px', maxHeight: 'none', flexShrink: '0', flexGrow: '0', flexBasis: 'auto', width: '905.33px', height: '192px', translate: '42.67px 0px' }}
                 >
                   {winner}
                 </p>
-                <p style={{ margin: 0, fontSize: 36, color: SOFT, ...(on ? { animation: `sr-rise 600ms ${EASE} 400ms both` } : {}) }}>
+                <p style={{ margin: 0, fontSize: 36, color: SOFT, ...(on ? { animation: `sr-rise 600ms ${EASE} 750ms both` } : {}) }}>
                   <b style={{ fontFamily: NUM, fontSize: 64, color }}>
-                    <CountUp value={votes} animate={on} delay={400} />
+                    <CountUp value={votes} animate={on} delay={750} />
                   </b>{' '}
                   票
                 </p>
@@ -1849,12 +1863,14 @@ const AwardPage = ({
 };
 
 const AwardCourse: Page = () => (
-  <AwardPage eyebrow="RESULTS 01 · 你們選出的" title="最受歡迎的課程" colKey={COL.course} color={BLUE} art={(n) => COURSE_ART[n]} />
+  <AwardPage eyebrow="RESULTS 01 · 你們選出的" title="最受歡迎的課程" colKey={COL.course} color={BLUE} art={(n) => findArt(COURSE_ART, n) ?? mGeneral} />
 );
 const AwardLecturer: Page = () => (
-  <AwardPage eyebrow="RESULTS 02 · 你們選出的" title="最受歡迎的講師" colKey={COL.lecturer} color={RED} art={(n) => PHOTO[n]} />
+  <AwardPage eyebrow="RESULTS 02 · 你們選出的" title="最受歡迎的講師" colKey={COL.lecturer} color={RED} art={(n) => findArt(PHOTO, n)} />
 );
-const AwardTA: Page = () => <AwardPage eyebrow="RESULTS 03 · 你們選出的" title="最受歡迎的助教" colKey={COL.ta} color={GREEN} />;
+const AwardTA: Page = () => (
+  <AwardPage eyebrow="RESULTS 03 · 你們選出的" title="最受歡迎的助教" colKey={COL.ta} color={GREEN} art={(n) => findArt(PHOTO, n)} />
+);
 
 // ---------- word cloud page ----------
 /** Spiral-packed word cloud. On the live page words land smallest-first; the biggest lands last and glows. */
@@ -1966,6 +1982,7 @@ const LotteryPage: Page = () => {
   const { rows, status } = useResponses(on);
   const names = [...new Set(rows.map((r) => pick(r, COL.name)).filter(Boolean))];
   const [shown, setShown] = useState('');
+  const [tick, setTick] = useState(0);
   const [rolling, setRolling] = useState(false);
   const [winners, setWinners] = useState<string[]>([]);
   const [burst, setBurst] = useState(0);
@@ -1976,9 +1993,10 @@ const LotteryPage: Page = () => {
     const winner = pool[Math.floor(Math.random() * pool.length)];
     let delay = 45;
     let elapsed = 0;
+    let steps = 0;
     const step = () => {
       elapsed += delay;
-      if (elapsed > 3800) {
+      if (elapsed > 3800 && steps >= MIN_FLICKS) {
         setShown(winner);
         setWinners((w) => [...w, winner]);
         setRolling(false);
@@ -1986,6 +2004,8 @@ const LotteryPage: Page = () => {
         return;
       }
       setShown(pool[Math.floor(Math.random() * pool.length)]);
+      setTick((n) => n + 1);
+      steps++;
       delay *= 1.1;
       window.setTimeout(step, delay);
     };
@@ -2028,7 +2048,7 @@ const LotteryPage: Page = () => {
         >
           {shown ? (
             <p
-              key={justWon ? 'win' : shown}
+              key={justWon ? 'win' : tick}
               style={{
                 margin: 0,
                 fontSize: justWon ? 150 : 120,
