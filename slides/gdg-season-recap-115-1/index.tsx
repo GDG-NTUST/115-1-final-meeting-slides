@@ -30,15 +30,29 @@ import mPet from './assets/m-pet.png';
 /** 回饋表單的填寫網址（https://forms.gle/... 或 docs.google.com/forms/.../viewform） */
 const FORM_URL = 'https://gdg-ntust.org/1151-fee664ck';
 /** 回應試算表 →「檔案 > 共用 > 發布到網路」→ 選回應工作表、格式選 CSV → 貼上產生的網址 */
-const RESULTS_CSV_URL = '';
+const RESULTS_CSV_URL: string = (import.meta as { env?: Record<string, string> }).env?.VITE_RESULTS_CSV_URL ?? '';
+// ↑ 網址放在專案根目錄的 .env.local（VITE_RESULTS_CSV_URL=...），這個檔不會被 push 上 GitHub
 /** 表單題目標題裡的關鍵字（只要題目標題「包含」這幾個字就會對上） */
 const COL = {
-  course: '課程',
+  attended: '參加過哪些社課',
+  events: '還參加過哪些活動',
+  course: '收穫最多的兩堂課',
+  hard: '跟不上',
+  score: '整體而言',
   lecturer: '最喜歡的講師',
+  /** 兩題都叫「趁這個機會，你想對他說點什麼嗎？」：第一題是給講師，第二題自動加上 #2 */
+  lecturerMsg: '說點什麼嗎？',
   ta: '最喜歡的助教',
-  wish: '想上',
-  name: '姓名',
+  taMsg: '說點什麼嗎？#2',
+  pace: '教學節奏',
+  topic: '想聽的主題',
+  company: '想去的企業',
+  wish: '建議與許願',
+  /** 抽獎用的欄位（Email 會打碼後才顯示） */
+  name: 'Email',
 };
+/** 滿意度量表的最高分 */
+const SCORE_MAX = 10;
 /** 即時回饋頁多久重新抓一次資料（毫秒） */
 const POLL_MS = 10000;
 
@@ -1562,23 +1576,48 @@ const parseCSV = (text: string): Row[] => {
     row.push(cell);
     rows.push(row);
   }
-  const [head, ...body] = rows;
-  if (!head) return [];
+  const [rawHead, ...body] = rows;
+  if (!rawHead) return [];
+  // Same question title twice → the second becomes "title#2" so both columns survive.
+  const seen = new Map<string, number>();
+  const head = rawHead.map((h) => {
+    const t = h.trim();
+    const n = (seen.get(t) ?? 0) + 1;
+    seen.set(t, n);
+    return n > 1 ? `${t}#${n}` : t;
+  });
   return body.filter((r) => r.some((v) => v.trim())).map((r) => Object.fromEntries(head.map((h, k) => [h.trim(), (r[k] ?? '').trim()])));
 };
 
-const DEMO: Row[] = [
-  ['用 Docker 踏入開發世界', '柯梓菱', '[助教 A]', 'Kubernetes、後端', '小明'],
-  ['集合！Vibe 出你的自走棋大隊', '柯梓菱', '[助教 B]', '遊戲開發、Unity', '小華'],
-  ['網頁？桌寵！', '崔恩奇', '[助教 A]', 'React、前端', '小美'],
-  ['釋放 AI 沉睡的 90% 力量——AI 協作指南', '吳玥儒', '[助教 C]', 'LLM 應用、MCP', '阿傑'],
-  ['集合！Vibe 出你的自走棋大隊', '柯梓菱', '[助教 B]', '資安、CTF', '小安'],
-  ['逆向工程入門與快速 AI 生成網頁', '歐威霆', '[助教 C]', '資安、爬蟲', '阿豪'],
-  ['Cloudflare 架設個人網頁', '許張景安', '[助教 A]', 'Flutter、App 開發', '小芸'],
-  ['網頁？桌寵！', '崔恩奇', '[助教 B]', '遊戲開發、CTF', '小傑'],
-  ['關聯式資料庫', '林天佑', '[助教 C]', '後端、LLM 應用', '阿凱'],
-  ['集合！Vibe 出你的自走棋大隊', '柯梓菱', '[助教 A]', 'MCP、AI Agent', '小晴'],
-].map(([c, l, t, w, n]) => ({ 最喜歡的課程: c, 最喜歡的講師: l, 最喜歡的助教: t, 想上的課: w, 姓名: n }));
+const DEMO_C = [
+  '用 Docker 踏入開發世界',
+  'Git 入門工作坊 x 專案組小聚',
+  '釋放 AI 沉睡的 90% 力量 - AI 協作指南',
+  'Cloudflare Pages 架設個人網頁',
+  '集合！Vibe 出你的自走棋大隊',
+  '關聯式資料庫入門',
+  '逆向工程入門與快速 AI 生成網頁',
+  '網頁？桌寵！',
+];
+const DEMO_L = ['柯梓菱（zyzy）｜集合！Vibe 出你的自走棋大隊', '吳玥儒（萊姆）｜釋放 AI 沉睡的 90% 力量 - AI 協作指南', '崔恩奇｜網頁？桌寵！'];
+const DEMO_PACE = ['剛剛好', '稍微有點快，但跟得上', '稍微有點慢，我可以再學更多', '剛剛好', '太快了 QQ'];
+const DEMO_MSG = ['謝謝你把 Docker 講得這麼好懂！', '自走棋那堂超好玩，下學期還想再來', '投影片好可愛', '', '辛苦了～', '助教超有耐心，一直幫我 debug'];
+const DEMO: Row[] = Array.from({ length: 12 }, (_, k) => ({
+  [COL.attended]: DEMO_C.filter((_, j) => (j * 7 + k) % (3 + (j % 3)) !== 0).join(', '),
+  [COL.events]: ['LINE 企業參訪', '趨勢 企業參訪', 'Leetcode 大賽'].filter((_, j) => (j + k) % 2 === 0).join(', '),
+  [COL.course]: [DEMO_C[(k * 3) % 8], DEMO_C[(k * 5 + 4) % 8]].join(', '),
+  [COL.hard]: [DEMO_C[(k + 6) % 8], DEMO_C[k % 2 ? 2 : 6]].filter((v, j, a) => a.indexOf(v) === j).join(', '),
+  [COL.score]: String([9, 10, 8, 9, 10, 7, 9, 8, 10, 9, 6, 9][k]),
+  [COL.lecturer]: DEMO_L[k % 5 === 0 ? 1 : k % 3],
+  [COL.lecturerMsg]: DEMO_MSG[k % 6],
+  [COL.ta]: ['黃昱懷（小冰）', '[助教 B]', '黃昱懷（小冰）'][k % 3],
+  [COL.taMsg]: DEMO_MSG[(k + 3) % 6],
+  [COL.pace]: DEMO_PACE[k % 5],
+  [COL.topic]: ['Kubernetes、後端', 'LLM 應用, MCP', '遊戲開發', 'CTF、資安', 'Flutter', 'AI Agent、MCP'][k % 6],
+  [COL.company]: ['Google', 'LINE, 趨勢科技', 'Appier', 'Google、Dcard', '台積電', 'NVIDIA'][k % 6],
+  [COL.wish]: ['希望社課可以有錄影', '想要更多實作時間！', '', '可以多辦企業參訪嗎', '零食可以多一點', '社團氣氛很好，繼續保持'][k % 6],
+  [COL.name]: `demo${String(k + 1).padStart(2, '0')}member@gmail.com`,
+}));
 
 const pick = (row: Row, key: string) => {
   const h = Object.keys(row).find((k) => k.includes(key));
@@ -1594,6 +1633,20 @@ const tally = (rows: Row[], key: string, split: RegExp) => {
     }
   return [...m.entries()].sort((a, b) => b[1] - a[1]);
 };
+
+/** Option text before "｜" is the person; after it, the course. */
+const mainOf = (s: string) => s.split('｜')[0].trim();
+const subOf = (s: string) => s.split('｜').slice(1).join('｜').trim();
+/** "isina002300@gmail.com" → "isi•••00" — enough for the winner to recognise, not enough to spam. */
+const maskEmail = (e: string) => {
+  const u = e.split('@')[0];
+  if (u.length <= 3) return `${u[0] ?? ''}•••`;
+  return `${u.slice(0, 3)}•••${u.length > 6 ? u.slice(-2) : ''}`;
+};
+const SPLIT_LIST = /,\s+/;
+const SPLIT_FREE = /[,，、;；\n/／]+/;
+const JUNK = /^(無|沒有|沒|no|none|n\/?a|-+|\.+|ok|嗯|x+)$/i;
+const isNote = (t: string) => t.trim().length >= 2 && !JUNK.test(t.trim());
 
 const useResponses = (live: boolean) => {
   const [rows, setRows] = useState<Row[]>(RESULTS_CSV_URL ? [] : DEMO);
@@ -1643,13 +1696,13 @@ const PHOTO: Record<string, string> = {
 const findArt = (map: Record<string, string>, option: string) =>
   map[option] ?? Object.entries(map).find(([k]) => option.includes(k))?.[1];
 const COURSE_ART: Record<string, string> = {
-  '用 Docker 踏入開發世界': mDocker,
-  '釋放 AI 沉睡的 90% 力量——AI 協作指南': mAi,
-  'Cloudflare 架設個人網頁': mWeb,
-  '集合！Vibe 出你的自走棋大隊': mGame,
+  Docker: mDocker,
+  '90%': mAi,
+  Cloudflare: mWeb,
+  自走棋: mGame,
   關聯式資料庫: mDb,
-  '逆向工程入門與快速 AI 生成網頁': mReverse,
-  '網頁？桌寵！': mPet,
+  逆向工程: mReverse,
+  桌寵: mPet,
 };
 // Warm the cache so a winner's picture is ready the moment it is revealed.
 if (typeof window !== 'undefined')
@@ -1755,7 +1808,7 @@ const AwardPage = ({
 }) => {
   const on = useIsActivePage();
   const { rows, status } = useResponses(on);
-  const data = tally(rows, colKey, /,\s+/);
+  const data = tally(rows, colKey, SPLIT_LIST);
   const [winner, votes] = data[0] ?? [undefined, 0];
   const { phase, flick, flickId } = useSuspense(
     on,
@@ -1817,7 +1870,7 @@ const AwardPage = ({
                   animation: 'sr-fade 120ms ease-out both',
                 }}
               >
-                {flick}
+                {mainOf(flick)}
               </p>
             </>
           )}
@@ -1842,10 +1895,23 @@ const AwardPage = ({
                   <Crown color={color} />
                 </div>
                 <p
-                  style={{ margin: 0, fontSize: winner.length > 9 ? 80 : pic ? 104 : 128, maxWidth: 'none', fontWeight: 900, lineHeight: 1.2, textAlign: pic ? 'left' : 'center', ...(on ? { animation: `sr-pop 700ms ${EASE} 500ms both` } : {}), minWidth: '0px', minHeight: '0px', maxHeight: 'none', flexShrink: '0', flexGrow: '0', flexBasis: 'auto', width: '905.33px', height: '192px', translate: '42.67px 0px' }}
+                  style={{
+                    margin: 0,
+                    fontSize: mainOf(winner).length > 9 ? 80 : pic ? 104 : 128,
+                    maxWidth: pic ? 1000 : 1400,
+                    fontWeight: 900,
+                    lineHeight: 1.2,
+                    textAlign: pic ? 'left' : 'center',
+                    ...(on ? { animation: `sr-pop 700ms ${EASE} 500ms both` } : {}),
+                  }}
                 >
-                  {winner}
+                  {mainOf(winner)}
                 </p>
+                {subOf(winner) && (
+                  <p style={{ margin: 0, fontSize: 34, color: SOFT, maxWidth: 1000, ...(on ? { animation: `sr-rise 600ms ${EASE} 650ms both` } : {}) }}>
+                    {subOf(winner)}
+                  </p>
+                )}
                 <p style={{ margin: 0, fontSize: 36, color: SOFT, ...(on ? { animation: `sr-rise 600ms ${EASE} 750ms both` } : {}) }}>
                   <b style={{ fontFamily: NUM, fontSize: 64, color }}>
                     <CountUp value={votes} animate={on} delay={750} />
@@ -1863,18 +1929,446 @@ const AwardPage = ({
 };
 
 const AwardCourse: Page = () => (
-  <AwardPage eyebrow="RESULTS 01 · 你們選出的" title="最受歡迎的課程" colKey={COL.course} color={BLUE} art={(n) => findArt(COURSE_ART, n) ?? mGeneral} />
+  <AwardPage eyebrow="RESULTS 04 · 你們選出的" title="最受歡迎的課程" colKey={COL.course} color={BLUE} art={(n) => findArt(COURSE_ART, n) ?? mGeneral} />
 );
 const AwardLecturer: Page = () => (
-  <AwardPage eyebrow="RESULTS 02 · 你們選出的" title="最受歡迎的講師" colKey={COL.lecturer} color={RED} art={(n) => findArt(PHOTO, n)} />
+  <AwardPage eyebrow="RESULTS 05 · 你們選出的" title="最受歡迎的講師" colKey={COL.lecturer} color={RED} art={(n) => findArt(PHOTO, n)} />
 );
 const AwardTA: Page = () => (
-  <AwardPage eyebrow="RESULTS 03 · 你們選出的" title="最受歡迎的助教" colKey={COL.ta} color={GREEN} art={(n) => findArt(PHOTO, n)} />
+  <AwardPage eyebrow="RESULTS 06 · 你們選出的" title="最受歡迎的助教" colKey={COL.ta} color={GREEN} art={(n) => findArt(PHOTO, n)} />
 );
+
+// ---------- satisfaction gauge ----------
+/** Needle that waits, then sweeps to the target with a small overshoot. */
+const useSweep = (on: boolean, target: number, ready: boolean) => {
+  const [v, setV] = useState(on ? 0 : target);
+  const [done, setDone] = useState(!on);
+  const goal = useRef(target);
+  goal.current = target;
+  useEffect(() => {
+    if (!on) {
+      setV(goal.current);
+      setDone(true);
+      return;
+    }
+    setV(0);
+    setDone(false);
+    if (!ready) return;
+    let raf = 0;
+    let start = 0;
+    const timer = window.setTimeout(() => {
+      const tick = (t: number) => {
+        if (!start) start = t;
+        const p = Math.min(1, (t - start) / 2600);
+        const c = 1.3;
+        const e = 1 + (c + 1) * Math.pow(p - 1, 3) + c * Math.pow(p - 1, 2);
+        setV(goal.current * e);
+        if (p < 1) raf = requestAnimationFrame(tick);
+        else setDone(true);
+      };
+      raf = requestAnimationFrame(tick);
+    }, 1400);
+    return () => {
+      window.clearTimeout(timer);
+      cancelAnimationFrame(raf);
+    };
+  }, [on, ready]);
+  useEffect(() => {
+    if (done) setV(target);
+  }, [done, target]);
+  return { v, done };
+};
+
+const scoreHue = (x: number) => `hsl(${Math.round(4 + x * 136)}, 78%, 60%)`;
+const Gauge = ({ v, width }: { v: number; width: number }) => {
+  const cx = 450;
+  const cy = 450;
+  const R = 350;
+  const pt = (deg: number, r = R) => [cx + r * Math.cos((deg * Math.PI) / 180), cy - r * Math.sin((deg * Math.PI) / 180)];
+  const val = Math.max(0, Math.min(SCORE_MAX, v));
+  const seg = 180 / SCORE_MAX;
+  return (
+    <svg viewBox="0 0 900 500" width={width} height={(width * 500) / 900} style={{ display: 'block', overflow: 'visible' }}>
+      {Array.from({ length: SCORE_MAX }, (_, i) => {
+        const [x0, y0] = pt(180 - i * seg - 0.8);
+        const [x1, y1] = pt(180 - (i + 1) * seg + 0.8);
+        const lit = i + 0.5 < val;
+        return (
+          <path
+            key={i}
+            d={`M ${x0} ${y0} A ${R} ${R} 0 0 1 ${x1} ${y1}`}
+            fill="none"
+            stroke={scoreHue(i / (SCORE_MAX - 1))}
+            strokeWidth={66}
+            opacity={lit ? 1 : 0.16}
+            style={{ transition: 'opacity 200ms', filter: lit ? `drop-shadow(0 0 14px ${scoreHue(i / (SCORE_MAX - 1))})` : undefined }}
+          />
+        );
+      })}
+      {Array.from({ length: SCORE_MAX + 1 }, (_, i) => {
+        const [x, y] = pt(180 - i * seg, R - 72);
+        return (
+          <text key={i} x={x} y={y + 9} textAnchor="middle" fontFamily={NUM} fontSize={26} fontWeight={700} fill={MUTED}>
+            {i}
+          </text>
+        );
+      })}
+      <g transform={`rotate(${-90 + (val / SCORE_MAX) * 180} ${cx} ${cy})`}>
+        <polygon points={`${cx - 16},${cy} ${cx},${cy - R + 70} ${cx + 16},${cy}`} fill={CREAM} />
+      </g>
+      <circle cx={cx} cy={cy} r={34} fill={CARD} stroke={CREAM} strokeWidth={8} />
+    </svg>
+  );
+};
+
+const verdict = (avg: number) =>
+  avg >= 9 ? '超級滿意！' : avg >= 8 ? '很滿意！' : avg >= 7 ? '滿意' : avg >= 5 ? '還可以' : '我們會更努力';
+
+const ScorePage: Page = () => {
+  const on = useIsActivePage();
+  const { rows, status } = useResponses(on);
+  const scores = rows.map((r) => parseFloat(pick(r, COL.score))).filter((n) => !Number.isNaN(n));
+  const avg = scores.length ? scores.reduce((a, b) => a + b, 0) / scores.length : 0;
+  const { v, done } = useSweep(on, avg, scores.length > 0);
+  const hist = Array.from({ length: SCORE_MAX }, (_, i) => scores.filter((x) => Math.round(x) === SCORE_MAX - i).length);
+  const hmax = Math.max(1, ...hist);
+  const shownVal = Math.max(0, Math.min(SCORE_MAX, v));
+  return (
+    <Stage footer={false} bg={<Backdrop c1={done ? scoreHue(avg / SCORE_MAX) : BLUE} c2={EDGE2} x1={620} y1={700} x2={1700} y2={120} o1={done ? 0.36 : 0.16} o2={0.18} />}>
+      {done && on && avg >= 8 && <Confetti />}
+      <LiveBadge status={status} count={rows.length} />
+      <Eyebrow color={GREEN} style={mo(on, 'rise', 0)}>
+        RESULTS 01 · 整體滿意度
+      </Eyebrow>
+      <h2 style={{ margin: '16px 0 0', fontSize: 72, fontWeight: 900, lineHeight: 1.15, ...mo(on, 'rise', 1) }}>這學期的 GDG，你給幾分？</h2>
+      <div style={{ display: 'flex', alignItems: 'flex-end', gap: 96, marginTop: 40 }}>
+        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', width: 860, ...mo(on, 'pop', 2) }}>
+          <Gauge v={v} width={860} />
+          <div style={{ display: 'flex', alignItems: 'baseline', gap: 16, marginTop: 8 }}>
+            {scores.length ? (
+              <>
+                <span style={{ fontFamily: NUM, fontSize: 150, fontWeight: 700, lineHeight: 1, color: done ? scoreHue(avg / SCORE_MAX) : 'var(--osd-text)' }}>
+                  {shownVal.toFixed(1)}
+                </span>
+                <span style={{ fontFamily: NUM, fontSize: 48, color: MUTED }}>/ {SCORE_MAX}</span>
+              </>
+            ) : (
+              <span style={{ fontSize: 40, color: MUTED }}>等第一份回應⋯</span>
+            )}
+          </div>
+          <p style={{ margin: '8px 0 0', height: 56, fontSize: 44, fontWeight: 900, color: CREAM, ...(done && on && scores.length ? { animation: `sr-pop 600ms ${EASE} both` } : { opacity: done && scores.length ? 1 : 0 }) }}>
+            {scores.length ? verdict(avg) : ''}
+          </p>
+        </div>
+        <div style={{ flex: 1, paddingBottom: 24 }}>
+          <p style={{ margin: '0 0 20px', fontFamily: MONO, fontSize: 24, letterSpacing: 4, color: MUTED, ...mo(on, 'rise', 3) }}>分數分布</p>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+            {hist.map((n, i) => {
+              const sc = SCORE_MAX - i;
+              const c = scoreHue((sc - 1) / (SCORE_MAX - 1));
+              return (
+                <div key={sc} style={{ display: 'flex', alignItems: 'center', gap: 18 }}>
+                  <span style={{ width: 44, textAlign: 'right', fontFamily: NUM, fontSize: 28, fontWeight: 700, color: SOFT }}>{sc}</span>
+                  <div style={{ flex: 1, height: 34, borderRadius: 10, background: EDGE, overflow: 'hidden' }}>
+                    <div
+                      style={{
+                        width: `${(n / hmax) * 100}%`,
+                        height: '100%',
+                        borderRadius: 10,
+                        background: c,
+                        transformOrigin: 'left',
+                        ...(on ? { animation: `sr-grow 900ms ${EASE} ${500 + i * 90}ms both` } : {}),
+                      }}
+                    />
+                  </div>
+                  <span style={{ width: 56, fontFamily: NUM, fontSize: 28, fontWeight: 700, color: n ? c : MUTED }}>{n}</span>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      </div>
+    </Stage>
+  );
+};
+
+// ---------- teaching pace ----------
+const PACE_ZONES = ['太快', '有點快', '剛剛好', '有點慢', '太慢'];
+const paceRank = (s: string) =>
+  /太快|跟不上|很快/.test(s) ? 0 : /有點快|稍快|偏快|稍微.*快/.test(s) ? 1 : /太慢|很慢/.test(s) ? 4 : /有點慢|稍慢|偏慢|稍微.*慢/.test(s) ? 3 : 2;
+const PACE_COLOR = [RED, YELLOW, GREEN, YELLOW, BLUE];
+
+const PacePage: Page = () => {
+  const on = useIsActivePage();
+  const { rows, status } = useResponses(on);
+  const opts = tally(rows, COL.pace, /\n/);
+  const zone = PACE_ZONES.map(() => 0);
+  for (const [t, n] of opts) zone[paceRank(t)] += n;
+  const total = zone.reduce((a, b) => a + b, 0);
+  const mean = total ? zone.reduce((a, n, k) => a + n * k, 0) / total : 2;
+  const [pos, setPos] = useState(on ? 2 : mean);
+  useEffect(() => {
+    if (!on) {
+      setPos(mean);
+      return;
+    }
+    setPos(2);
+    const id = window.setTimeout(() => setPos(mean), 1500);
+    return () => window.clearTimeout(id);
+  }, [on, mean]);
+  const W = 1600;
+  const zw = W / 5;
+  return (
+    <Stage footer={false} bg={<Backdrop c1={GREEN} c2={BLUE} x1={960} y1={640} x2={1800} y2={80} o1={0.22} o2={0.16} />}>
+      <LiveBadge status={status} count={rows.length} />
+      <Eyebrow color={GREEN} style={mo(on, 'rise', 0)}>
+        RESULTS 02 · 教學節奏
+      </Eyebrow>
+      <h2 style={{ margin: '16px 0 0', fontSize: 72, fontWeight: 900, lineHeight: 1.15, ...mo(on, 'rise', 1) }}>這學期的步調，大家覺得⋯</h2>
+      <div style={{ position: 'relative', width: W, marginTop: 110, marginLeft: 32 }}>
+        {/* counts per zone */}
+        <div style={{ display: 'flex' }}>
+          {zone.map((n, k) => (
+            <div key={k} style={{ width: zw, textAlign: 'center', ...mo(on, 'rise', 2 + k) }}>
+              <p style={{ margin: 0, fontFamily: NUM, fontSize: 72, fontWeight: 700, lineHeight: 1, color: n ? PACE_COLOR[k] : EDGE2 }}>
+                <CountUp value={n} animate={on} delay={600 + k * 100} />
+              </p>
+              <p style={{ margin: '8px 0 0', fontSize: 26, color: MUTED }}>{total ? Math.round((n / total) * 100) : 0}%</p>
+            </div>
+          ))}
+        </div>
+        {/* the bar */}
+        <div
+          style={{
+            position: 'relative',
+            marginTop: 70,
+            height: 40,
+            borderRadius: 20,
+            background: `linear-gradient(90deg, ${RED}, ${YELLOW} 25%, ${GREEN} 50%, ${YELLOW} 75%, ${BLUE})`,
+            transformOrigin: 'center',
+            ...(on ? { animation: `sr-grow 900ms ${EASE} 300ms both` } : {}),
+          }}
+        >
+          {/* marker */}
+          <div
+            style={{
+              position: 'absolute',
+              left: ((pos + 0.5) / 5) * W,
+              top: -64,
+              transform: 'translateX(-50%)',
+              transition: `left 1800ms ${EASE}`,
+              display: 'flex',
+              flexDirection: 'column',
+              alignItems: 'center',
+            }}
+          >
+            <span style={{ fontFamily: MONO, fontSize: 22, fontWeight: 700, color: CREAM, whiteSpace: 'nowrap' }}>大家的感覺</span>
+            <span style={{ width: 0, height: 0, borderLeft: '18px solid transparent', borderRight: '18px solid transparent', borderTop: `22px solid ${CREAM}`, marginTop: 4 }} />
+            <span style={{ width: 8, height: 64, background: CREAM, borderRadius: 4, boxShadow: `0 0 24px ${CREAM}` }} />
+          </div>
+        </div>
+        <div style={{ display: 'flex', marginTop: 28 }}>
+          {PACE_ZONES.map((z, k) => (
+            <p key={z} style={{ width: zw, margin: 0, textAlign: 'center', fontSize: 34, fontWeight: 900, color: k === Math.round(pos) ? 'var(--osd-text)' : SOFT }}>
+              {z}
+            </p>
+          ))}
+        </div>
+      </div>
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 16, marginTop: 100, maxWidth: 1664 }}>
+        {opts.slice(0, 6).map(([t, n], k) => (
+          <Chip key={t} style={{ fontSize: 26, borderColor: `${PACE_COLOR[paceRank(t)]}66`, ...mo(on, 'rise', 7 + k) }}>
+            {t}
+            <b style={{ marginLeft: 14, fontFamily: NUM, color: PACE_COLOR[paceRank(t)] }}>{n}</b>
+          </Chip>
+        ))}
+      </div>
+    </Stage>
+  );
+};
+
+// ---------- course stats ----------
+const BarList = ({ data, color, on, base = 0, max = 8 }: { data: [string, number][]; color: string; on: boolean; base?: number; max?: number }) => {
+  const list = data.slice(0, max);
+  const top = list[0]?.[1] ?? 1;
+  if (!list.length) return <p style={{ margin: 0, fontSize: 30, color: MUTED }}>還沒有資料⋯</p>;
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+      {list.map(([t, n], k) => (
+        <div key={t} style={mo(on, 'rise', base + k)}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 16 }}>
+            <span style={{ fontSize: 27, fontWeight: 700, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{t}</span>
+            <span style={{ fontFamily: NUM, fontSize: 32, fontWeight: 700, color, flex: 'none' }}>{n}</span>
+          </div>
+          <div style={{ marginTop: 6, height: 12, borderRadius: 6, background: EDGE, overflow: 'hidden' }}>
+            <div
+              style={{
+                width: `${(n / top) * 100}%`,
+                height: '100%',
+                borderRadius: 6,
+                background: color,
+                transformOrigin: 'left',
+                ...(on ? { animation: `sr-grow 900ms ${EASE} ${500 + k * 110}ms both` } : {}),
+              }}
+            />
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+};
+
+const StatsPage: Page = () => {
+  const on = useIsActivePage();
+  const { rows, status } = useResponses(on);
+  const attended = tally(rows, COL.attended, SPLIT_LIST);
+  const hard = tally(rows, COL.hard, SPLIT_LIST);
+  const events = tally(rows, COL.events, SPLIT_LIST);
+  const head = (t: string, c: string, i: number) => (
+    <p style={{ margin: '0 0 22px', fontFamily: MONO, fontSize: 26, fontWeight: 700, letterSpacing: 3, color: c, ...mo(on, 'rise', i) }}>{t}</p>
+  );
+  return (
+    <Stage footer={false} bg={<Backdrop c1={BLUE} c2={RED} x1={500} y1={700} x2={1700} y2={300} o1={0.2} o2={0.14} />}>
+      <LiveBadge status={status} count={rows.length} />
+      <Eyebrow color={BLUE} style={mo(on, 'rise', 0)}>
+        RESULTS 03 · 社課數據
+      </Eyebrow>
+      <h2 style={{ margin: '16px 0 0', fontSize: 72, fontWeight: 900, lineHeight: 1.15, ...mo(on, 'rise', 1) }}>誰最多人來？哪堂最燒腦？</h2>
+      <div style={{ display: 'flex', gap: 96, marginTop: 44 }}>
+        <div style={{ width: 900 }}>
+          {head('出席人氣榜', BLUE, 2)}
+          <BarList data={attended} color={BLUE} on={on} base={3} max={9} />
+        </div>
+        <div style={{ flex: 1, minWidth: 0 }}>
+          {head('最燒腦 TOP 4', RED, 2)}
+          <BarList data={hard} color={RED} on={on} base={5} max={4} />
+          <div style={{ marginTop: 40 }}>{head('也有來這些活動', YELLOW, 8)}</div>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12 }}>
+            {events.slice(0, 6).map(([t, n], k) => (
+              <Chip key={t} style={{ fontSize: 24, borderColor: `${YELLOW}55`, ...mo(on, 'rise', 9 + k) }}>
+                {t}
+                <b style={{ marginLeft: 12, fontFamily: NUM, color: YELLOW }}>{n}</b>
+              </Chip>
+            ))}
+          </div>
+        </div>
+      </div>
+    </Stage>
+  );
+};
+
+// ---------- notes walls ----------
+type Note = { to?: string; tag?: string; color: string; text: string };
+const NotesWall = ({ notes, on, empty }: { notes: Note[]; on: boolean; empty: string }) => {
+  const per = 6;
+  const pages = Math.max(1, Math.ceil(notes.length / per));
+  const [pg, setPg] = useState(0);
+  useEffect(() => {
+    if (!on) setPg(0);
+    if (!on || pages < 2) return;
+    const id = window.setInterval(() => setPg((p) => (p + 1) % pages), 9000);
+    return () => window.clearInterval(id);
+  }, [on, pages]);
+  const cur = pg % pages;
+  const shown = notes.slice(cur * per, cur * per + per);
+  if (!notes.length) return <p style={{ margin: '40px 0 0', fontSize: 36, color: MUTED }}>{empty}</p>;
+  return (
+    <>
+      <div key={cur} style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 28, marginTop: 44 }}>
+        {shown.map((n, k) => (
+          <div
+            key={k}
+            style={{
+              height: 280,
+              boxSizing: 'border-box',
+              borderRadius: 28,
+              background: CARD,
+              border: `2px solid ${n.color}55`,
+              padding: '28px 34px',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: 16,
+              transform: `rotate(${[-1.2, 0.8, -0.4, 1, -0.8, 0.5][k]}deg)`,
+              ...(on ? { animation: `sr-pop 600ms ${EASE} ${300 + k * 160}ms both` } : {}),
+            }}
+          >
+            {(n.to || n.tag) && (
+              <div style={{ display: 'flex', alignItems: 'center', gap: 12, fontFamily: MONO, fontSize: 22, fontWeight: 700, color: n.color }}>
+                {n.tag && <span style={{ padding: '2px 12px', borderRadius: 8, background: `${n.color}22` }}>{n.tag}</span>}
+                {n.to && <span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>→ {n.to}</span>}
+              </div>
+            )}
+            <p
+              style={{
+                margin: 0,
+                fontSize: n.text.length > 40 ? 28 : 34,
+                fontWeight: 700,
+                lineHeight: 1.5,
+                display: '-webkit-box',
+                WebkitLineClamp: n.to || n.tag ? 4 : 5,
+                WebkitBoxOrient: 'vertical',
+                overflow: 'hidden',
+              }}
+            >
+              {n.text}
+            </p>
+          </div>
+        ))}
+      </div>
+      {pages > 1 && (
+        <p style={{ margin: '28px 0 0', fontFamily: MONO, fontSize: 22, color: MUTED, textAlign: 'right' }}>
+          {cur + 1} / {pages}
+        </p>
+      )}
+    </>
+  );
+};
+
+const ShoutoutWall: Page = () => {
+  const on = useIsActivePage();
+  const { rows, status } = useResponses(on);
+  const notes: Note[] = [];
+  for (const r of [...rows].reverse()) {
+    const lm = pick(r, COL.lecturerMsg);
+    if (isNote(lm)) notes.push({ tag: '講師', to: mainOf(pick(r, COL.lecturer)), color: RED, text: lm });
+    const tm = pick(r, COL.taMsg);
+    if (isNote(tm)) notes.push({ tag: '助教', to: mainOf(pick(r, COL.ta)), color: GREEN, text: tm });
+  }
+  return (
+    <Stage footer={false} bg={<Backdrop c1={RED} c2={GREEN} x1={300} y1={900} x2={1700} y2={200} o1={0.2} o2={0.18} />}>
+      <LiveBadge status={status} count={rows.length} />
+      <Eyebrow color={RED} style={mo(on, 'rise', 0)}>
+        RESULTS 07 · 留言牆
+      </Eyebrow>
+      <h2 style={{ margin: '16px 0 0', fontSize: 72, fontWeight: 900, lineHeight: 1.15, ...mo(on, 'rise', 1) }}>想對講師和助教說的話</h2>
+      <NotesWall notes={notes} on={on} empty="還沒有人留言⋯" />
+    </Stage>
+  );
+};
+
+const WishWall: Page = () => {
+  const on = useIsActivePage();
+  const { rows, status } = useResponses(on);
+  const notes: Note[] = [...rows]
+    .reverse()
+    .map((r) => pick(r, COL.wish))
+    .filter(isNote)
+    .map((t, k) => ({ text: t, color: [YELLOW, BLUE, GREEN, RED][k % 4] }));
+  return (
+    <Stage footer={false} bg={<Backdrop c1={YELLOW} c2={RED} x1={1600} y1={900} x2={200} y2={100} o1={0.22} o2={0.14} />}>
+      <LiveBadge status={status} count={rows.length} />
+      <Eyebrow color={YELLOW} style={mo(on, 'rise', 0)}>
+        RESULTS 10 · 給社團的話
+      </Eyebrow>
+      <h2 style={{ margin: '16px 0 0', fontSize: 72, fontWeight: 900, lineHeight: 1.15, ...mo(on, 'rise', 1) }}>建議與許願，我們都收到了</h2>
+      <NotesWall notes={notes} on={on} empty="還沒有人留言⋯" />
+    </Stage>
+  );
+};
 
 // ---------- word cloud page ----------
 /** Spiral-packed word cloud. On the live page words land smallest-first; the biggest lands last and glows. */
-const WordCloud = ({ data, width, height, on }: { data: [string, number][]; width: number; height: number; on: boolean }) => {
+const WordCloud = ({ data, width, height, on, empty = '還沒有人許願⋯' }: { data: [string, number][]; width: number; height: number; on: boolean; empty?: string }) => {
   const words = data.slice(0, 36);
   const max = words[0]?.[1] ?? 1;
   const placed: { x: number; y: number; w: number; h: number; t: string; s: number; c: string; k: number }[] = [];
@@ -1894,7 +2388,7 @@ const WordCloud = ({ data, width, height, on }: { data: [string, number][]; widt
       break;
     }
   });
-  if (!words.length) return <p style={{ margin: 0, fontSize: 36, color: MUTED }}>還沒有人許願⋯</p>;
+  if (!words.length) return <p style={{ margin: 0, fontSize: 36, color: MUTED }}>{empty}</p>;
   const N = placed.length;
   return (
     <div style={{ position: 'relative', width, height }}>
@@ -1925,28 +2419,34 @@ const WordCloud = ({ data, width, height, on }: { data: [string, number][]; widt
   );
 };
 
-const WishCloud: Page = () => {
+const CloudPage = ({ eyebrow, title, colKey, c1, c2, empty }: { eyebrow: string; title: string; colKey: string; c1: string; c2: string; empty: string }) => {
   const on = useIsActivePage();
   const { rows, status } = useResponses(on);
-  const wishes = tally(rows, COL.wish, /[,，、;；\n/]+/);
+  const words = tally(rows, colKey, SPLIT_FREE);
   return (
-    <Stage footer={false} bg={<Backdrop c1={YELLOW} c2={BLUE} x1={960} y1={600} x2={1800} y2={80} o1={0.26} o2={0.18} />}>
+    <Stage footer={false} bg={<Backdrop c1={c1} c2={c2} x1={960} y1={600} x2={1800} y2={80} o1={0.26} o2={0.18} />}>
       <LiveBadge status={status} count={rows.length} />
-      <Eyebrow color={YELLOW} style={mo(on, 'rise', 0)}>
-        RESULTS 04 · 許願池
+      <Eyebrow color={c1} style={mo(on, 'rise', 0)}>
+        {eyebrow}
       </Eyebrow>
       <h2 style={{ margin: '16px 0 0', fontSize: 72, fontWeight: 900, lineHeight: 1.15, ...mo(on, 'rise', 1) }}>
-        下學期，大家想學
+        {title}
         <span style={{ display: 'inline-block', marginLeft: 16, verticalAlign: 'middle' }}>
-          <Dots color={YELLOW} />
+          <Dots color={c1} />
         </span>
       </h2>
       <div style={{ marginTop: 24 }}>
-        <WordCloud data={wishes} width={1664} height={680} on={on} />
+        <WordCloud data={words} width={1664} height={680} on={on} empty={empty} />
       </div>
     </Stage>
   );
 };
+const WishCloud: Page = () => (
+  <CloudPage eyebrow="RESULTS 08 · 許願池" title="下學期，大家想聽" colKey={COL.topic} c1={YELLOW} c2={BLUE} empty="還沒有人許願⋯" />
+);
+const CompanyCloud: Page = () => (
+  <CloudPage eyebrow="RESULTS 09 · 企業參訪 & 講師" title="想去哪裡、想邀誰" colKey={COL.company} c1={BLUE} c2={GREEN} empty="還沒有人投稿⋯" />
+);
 
 // ---------- lottery page ----------
 const NameDrift = ({ names, on }: { names: string[]; on: boolean }) => {
@@ -1980,7 +2480,7 @@ const NameDrift = ({ names, on }: { names: string[]; on: boolean }) => {
 const LotteryPage: Page = () => {
   const on = useIsActivePage();
   const { rows, status } = useResponses(on);
-  const names = [...new Set(rows.map((r) => pick(r, COL.name)).filter(Boolean))];
+  const names = [...new Set(rows.map((r) => pick(r, COL.name).toLowerCase()).filter(Boolean))];
   const [shown, setShown] = useState('');
   const [tick, setTick] = useState(0);
   const [rolling, setRolling] = useState(false);
@@ -1997,6 +2497,7 @@ const LotteryPage: Page = () => {
     const step = () => {
       elapsed += delay;
       if (elapsed > 3800 && steps >= MIN_FLICKS) {
+        console.info('[抽獎] 得獎者：', winner);
         setShown(winner);
         setWinners((w) => [...w, winner]);
         setRolling(false);
@@ -2015,11 +2516,11 @@ const LotteryPage: Page = () => {
   const justWon = !rolling && winners.length > 0 && shown === winners[winners.length - 1];
   return (
     <Stage footer={false} bg={<Backdrop c1={YELLOW} c2={RED} x1={960} y1={540} x2={1800} y2={1000} o1={justWon ? 0.45 : 0.22} o2={0.18} />}>
-      <NameDrift names={names} on={on} />
+      <NameDrift names={names.map(maskEmail)} on={on} />
       {burst > 0 && <Confetti key={burst} />}
       <LiveBadge status={status} count={rows.length} />
       <Eyebrow color={YELLOW} style={mo(on, 'rise', 0)}>
-        RESULTS 05 · 填回饋就有機會
+        RESULTS 11 · 填回饋就有機會
       </Eyebrow>
       <h2 style={{ margin: '16px 0 0', fontSize: 72, fontWeight: 900, lineHeight: 1.15, ...mo(on, 'rise', 1) }}>幸運抽獎</h2>
       <div style={{ position: 'relative', display: 'flex', flexDirection: 'column', alignItems: 'center', marginTop: 40, gap: 32 }}>
@@ -2059,7 +2560,7 @@ const LotteryPage: Page = () => {
                 animation: justWon ? `sr-pop 700ms ${EASE} both` : 'sr-fade 100ms ease-out both',
               }}
             >
-              {shown}
+              {maskEmail(shown)}
             </p>
           ) : (
             <p style={{ margin: 0, fontFamily: NUM, fontSize: 160, fontWeight: 700, color: YELLOW, animation: 'sr-pulse 1.1s ease-in-out infinite' }}>?</p>
@@ -2091,7 +2592,7 @@ const LotteryPage: Page = () => {
         <div style={{ display: 'flex', gap: 16, flexWrap: 'wrap', justifyContent: 'center', minHeight: 56 }}>
           {winners.map((w, k) => (
             <Chip key={w} style={{ fontSize: 28, color: YELLOW, borderColor: `${YELLOW}66` }}>
-              🎉 第 {k + 1} 位：{w}
+              🎉 第 {k + 1} 位：{maskEmail(w)}
             </Chip>
           ))}
         </div>
@@ -2377,12 +2878,18 @@ export const notes: (string | undefined)[] = [
   '收尾：Season Complete，接下一段期末大回饋表單。',
   '回饋表單：留 3 分鐘讓大家掃 QR 填寫，提醒填完才能參加抽獎。',
   '發證書：大家邊填表單、邊唸名字上台領結業證書和全勤獎；提醒沒領到的下學期社員大會可以領。',
-  '最受歡迎課程：進場先等「?」閃一下、名字開始輪轉，停下來就是冠軍，再帶第 2–4 名。',
-  '最受歡迎講師：同樣賣關子，冠軍會出現照片。',
+  '滿意度：指針會先停一下再掃到平均分，右邊是 1–10 分的分布。平均 8 分以上會撒彩帶。',
+  '教學節奏：指標會從「剛剛好」滑到大家的平均感受，下面是每個選項的人數，可以順便說下學期會怎麼調整。',
+  '社課數據：左邊出席人氣榜，右邊「最跟不上」的課，可以說下學期會補教材或錄影。',
+  '最受歡迎課程：進場先等「?」閃一下、名字開始輪轉，停下來就是冠軍。',
+  '最受歡迎講師：同樣賣關子，冠軍會出現照片和他教的課。',
   '最受歡迎助教。',
-  '許願池：字會一個一個掉下來，最大的那個最後出現。念幾個大家想學的。',
-  '抽獎：用滑鼠點「抽一位！」（不要按空白鍵，會翻頁），可以連抽好幾位。',
+  '留言牆：大家寫給講師和助教的話，超過 6 則會每 9 秒自動換一批。可以請被點名的人起來揮手。',
+  '想聽的主題：字會一個一個掉下來，最大的那個最後出現。念幾個大家想學的。',
+  '企業參訪與講師：大家想去的公司、想邀的講師。可以順便預告下學期的企業參訪。',
+  '給社團的建議與許願：挑幾則回應，讓大家知道有被聽到。',
+  '抽獎：用滑鼠點「抽一位！」（不要按空白鍵，會翻頁），可以連抽好幾位。Email 會打碼，完整的得獎 Email 可以按 F12 在 Console 看到。',
   '儲備幹部開場：「你不需要是大神才行」，經驗值 5 分就能幫 0～4 分的人，帶到幹部招募。',
 ];
 
-export default [Opening, Numbers, SeasonGrid, Ep01, Ep02, Ep03, Ep04, Ep05, Ep06, Ep07, Ep08, Ep09, Finale, FeedbackQR, Certificates, AwardCourse, AwardLecturer, AwardTA, WishCloud, LotteryPage, RecruitOpener] satisfies Page[];
+export default [Opening, Numbers, SeasonGrid, Ep01, Ep02, Ep03, Ep04, Ep05, Ep06, Ep07, Ep08, Ep09, Finale, FeedbackQR, Certificates, ScorePage, PacePage, StatsPage, AwardCourse, AwardLecturer, AwardTA, ShoutoutWall, WishCloud, CompanyCloud, WishWall, LotteryPage, RecruitOpener] satisfies Page[];
