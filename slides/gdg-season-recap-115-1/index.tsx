@@ -55,7 +55,7 @@ const COL = {
   topic: '想聽的主題',
   company: '想去的企業',
   wish: '建議與許願',
-  /** 抽獎用的欄位（Email 會打碼後才顯示） */
+  /** 抽獎用的欄位（直接顯示完整 Email） */
   name: 'Email',
 };
 /** 滿意度量表的最高分 */
@@ -1645,12 +1645,6 @@ const tally = (rows: Row[], key: string, split: RegExp) => {
 /** Option text before "｜" is the person; after it, the course. */
 const mainOf = (s: string) => s.split('｜')[0].trim();
 const subOf = (s: string) => s.split('｜').slice(1).join('｜').trim();
-/** "isina002300@gmail.com" → "isi•••00" — enough for the winner to recognise, not enough to spam. */
-const maskEmail = (e: string) => {
-  const u = e.split('@')[0];
-  if (u.length <= 3) return `${u[0] ?? ''}•••`;
-  return `${u.slice(0, 3)}•••${u.length > 6 ? u.slice(-2) : ''}`;
-};
 const SPLIT_LIST = /,\s+/;
 const SPLIT_FREE = /[,，、;；\n/／]+/;
 const JUNK = /^(無|沒有|沒|no|none|n\/?a|-+|\.+|ok|嗯|x+)$/i;
@@ -2528,7 +2522,7 @@ const LotteryPage: Page = () => {
   const justWon = !rolling && winners.length > 0 && shown === winners[winners.length - 1];
   return (
     <Stage footer={false} bg={<Backdrop c1={YELLOW} c2={RED} x1={960} y1={540} x2={1800} y2={1000} o1={justWon ? 0.45 : 0.22} o2={0.18} />}>
-      <NameDrift names={names.map(maskEmail)} on={on} />
+      <NameDrift names={names} on={on} />
       {burst > 0 && <Confetti key={burst} />}
       <LiveBadge status={status} count={rows.length} />
       <Eyebrow color={YELLOW} style={mo(on, 'rise', 0)}>
@@ -2564,7 +2558,8 @@ const LotteryPage: Page = () => {
               key={justWon ? 'win' : tick}
               style={{
                 margin: 0,
-                fontSize: justWon ? 150 : 120,
+                // full email on screen: shrink long addresses so they fit the 1200px box
+                fontSize: Math.min(justWon ? 150 : 120, Math.floor(1100 / Math.max(1, shown.length * 0.62))),
                 fontWeight: 900,
                 color: justWon ? YELLOW : 'var(--osd-text)',
                 whiteSpace: 'nowrap',
@@ -2572,7 +2567,7 @@ const LotteryPage: Page = () => {
                 animation: justWon ? `sr-pop 700ms ${EASE} both` : 'sr-fade 100ms ease-out both',
               }}
             >
-              {maskEmail(shown)}
+              {shown}
             </p>
           ) : (
             <p style={{ margin: 0, fontFamily: NUM, fontSize: 160, fontWeight: 700, color: YELLOW, animation: 'sr-pulse 1.1s ease-in-out infinite' }}>?</p>
@@ -2604,7 +2599,7 @@ const LotteryPage: Page = () => {
         <div style={{ display: 'flex', gap: 16, flexWrap: 'wrap', justifyContent: 'center', minHeight: 56 }}>
           {winners.map((w, k) => (
             <Chip key={w} style={{ fontSize: 28, color: YELLOW, borderColor: `${YELLOW}66` }}>
-              🎉 第 {k + 1} 位：{maskEmail(w)}
+              🎉 第 {k + 1} 位：{w}
             </Chip>
           ))}
         </div>
@@ -2900,7 +2895,7 @@ export const notes: (string | undefined)[] = [
   '想聽的主題：字會一個一個掉下來，最大的那個最後出現。念幾個大家想學的。',
   '企業參訪與講師：大家想去的公司、想邀的講師。可以順便預告下學期的企業參訪。',
   '給社團的建議與許願：挑幾則回應，讓大家知道有被聽到。',
-  '抽獎：用滑鼠點「抽一位！」（不要按空白鍵，會翻頁），可以連抽好幾位。Email 會打碼，完整的得獎 Email 可以按 F12 在 Console 看到。',
+  '抽獎：用滑鼠點「抽一位！」（不要按空白鍵，會翻頁），可以連抽好幾位。畫面會顯示完整 Email。',
   '儲備幹部開場：「你不需要是大神才行」，經驗值 5 分就能幫 0～4 分的人，帶到幹部招募。',
 ];
 
