@@ -35,7 +35,7 @@ import mPet from './assets/m-pet.png';
 /** 回饋表單的填寫網址（https://forms.gle/... 或 docs.google.com/forms/.../viewform） */
 const FORM_URL = 'https://gdg-ntust.org/1151-fee664ck';
 /** 回應試算表 →「檔案 > 共用 > 發布到網路」→ 選回應工作表、格式選 CSV → 貼上產生的網址 */
-// 網址放在同資料夾的 results.local.ts（export default '網址'），這個檔不會被 push 上 GitHub；沒有這個檔就顯示 DEMO 資料
+// 網址放在同資料夾的 results.local.ts（export default '網址'）；沒有這個檔就顯示 DEMO 資料
 // @ts-ignore -- Vite glob import
 const LOCAL_RESULTS = import.meta.glob('./results.local.ts', { eager: true, import: 'default' }) as Record<string, string>;
 const RESULTS_CSV_URL: string = Object.values(LOCAL_RESULTS)[0] ?? '';
