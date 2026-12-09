@@ -1,0 +1,10 @@
+{
+  // Cloudflare Workers 靜態網站設定：npm run build 產生 dist/，wrangler deploy 把它傳上去
+  "name": "115-1-final-meeting-slides",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    "directory": "./dist",
+    // /s/<簡報 id> 這類網址都交給 index.html 處理
+    "not_found_handling": "single-page-application"
+  }
+}
