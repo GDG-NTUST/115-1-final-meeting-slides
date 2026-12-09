@@ -571,9 +571,9 @@ const Numbers: Page = () => {
           <div style={{ fontWeight: 900, fontSize: 120, lineHeight: 1.1, marginTop: 16, ...mo(on, 'rise', 2) }}>堂社課</div>
         </div>
         <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 56 }}>
-          <StatRow value={null} unit="人次" label="總參與人次" color={RED} on={on} i={3} />
-          <StatRow value={null} unit="小時" label="總社課時數" color={YELLOW} on={on} i={4} />
-          <StatRow value={null} unit="杯" label="[待填：好玩的數字，例如喝掉幾杯飲料]" color={GREEN} on={on} i={5} />
+          <StatRow value={62} unit="位" label="社員" color={RED} on={on} i={3} />
+          <StatRow value={18} unit="小時" label="社課時數（9 堂 × 2 小時）" color={YELLOW} on={on} i={4} />
+          <StatRow value={16} unit="位" label="講師與助教撐起這學期" color={GREEN} on={on} i={5} />
         </div>
       </div>
     </Stage>
@@ -2871,7 +2871,7 @@ SeasonGrid.transition = morphTransition;
 
 export const notes: (string | undefined)[] = [
   '開場：等打字機打完 SEASON 115-1 再開口。「這學期，我們一起做了這些事。」',
-  '數字頁：先講 9 堂社課，再帶出參與人次與時數（記得補上數字）。',
+  '數字頁：9 堂社課、62 位社員、18 小時社課，最後一個帶到 16 位講師與助教，順便謝謝他們。',
   '季選單：一眼帶過九集，下一頁從 EP01 開始，頭像會直接飛進去。',
   'EP01 Docker：終端機會自己打字，講「逃離 GUI」的梗。',
   'EP02 Git：成果是小組卡片牆 gdg-ntust.org/1a-card-wall。',
